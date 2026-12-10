@@ -51,6 +51,8 @@ npm test
 npm run build
 ```
 
+The interface draws on the editorial grid of [Basic Maths, designed by Khoi Vinh and Allan Cole in 2009](https://www.subtraction.com/2009/12/01/really-basic-maths/).
+
 The Vite frontend uses D3 for the directed force graph. The Node server serves the built app and maps Blockscout pages to a common activity format. See `src/model.js` for graph traversal and `server/blockscout.js` for the indexer adapter. Unit tests use local fixtures.
 
 MIT licensed. See [LICENSE](LICENSE).

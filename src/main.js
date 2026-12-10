@@ -54,7 +54,8 @@ function refresh(reset = false) {
   if (selection.node && !map.nodes.some(node => node.id === selection.node)) selection = { node: session.root };
   graph.update(map, reset);
   graph.highlight(selection.node, selection.edge);
-  $('#graph-count').textContent = `${map.nodes.length} ${map.nodes.length === 1 ? 'address' : 'addresses'} · ${map.edges.length} ${map.edges.length === 1 ? 'connection' : 'connections'}`;
+  $('#address-count').textContent = `${map.nodes.length} ${map.nodes.length === 1 ? 'address' : 'addresses'}`;
+  $('#connection-count').textContent = `${map.edges.length} ${map.edges.length === 1 ? 'connection' : 'connections'}`;
   $('#map-mode').innerHTML = `<i></i>${session.demo ? 'Demo data' : escape(CHAINS[session.chain].name)}`;
   const rootLoad = session.addressLoads.get(session.root);
   const errors = [...Object.values(rootLoad?.feeds ?? {})].filter(feed => feed.error).length;
@@ -82,8 +83,12 @@ function renderDetails() {
   const explorer = session.demo || !id ? '' : `<a class="icon-button" href="${CHAINS[session.chain].explorer}/address/${id}" title="Open in explorer" aria-label="Open in explorer" target="_blank" rel="noopener noreferrer">${icon('arrow-up-right')}</a>`;
   const titles = edge
     ? `<div class="detail-caption">Connection</div><h3>${escape(session.nodes.get(edge.source)?.label || short(edge.source))} <span>→</span> ${escape(session.nodes.get(edge.target)?.label || short(edge.target))}</h3><div class="connection-kind"><i class="kind-${edge.kind}"></i>${KINDS[edge.kind].title}</div>`
-    : `<div class="detail-caption">${escape(describeAddress(address))}</div><h3>${escape(address.label || short(id))}</h3>
-      <div class="address-chip"><span title="${id}" class="mono">${id}</span><button class="icon-button" title="Copy address" aria-label="Copy address" type="button" data-action="copy">${icon('copy')}</button>${explorer}</div>`;
+    : `<div class="detail-caption">${escape(describeAddress(address))}</div>
+      <div class="selection-title">
+        <h3>${escape(address.label || short(id))}</h3>
+        <div class="address-actions"><button class="icon-button" title="Copy address" aria-label="Copy address" type="button" data-action="copy">${icon('copy')}</button>${explorer}</div>
+      </div>
+      <code class="address-value">${id}</code>`;
   const feeds = id ? session.addressLoads.get(id)?.feeds : null;
   const load = id ? session.addressLoads.get(id) : null;
   const available = !!feeds && FEEDS.some(feed => feeds[feed].next && !feeds[feed].error);
@@ -109,24 +114,30 @@ function renderDetails() {
   const kinds = chosenKinds();
   const events = edge?.events ?? [...session.events.values()].filter(event =>
     kinds.has(event.kind) && (event.from.id === id || event.to.id === id)).sort(latestFirst);
+  const previousList = details.querySelector('.activity-list');
+  const listKey = [session.chain, session.root, edge?.id ?? id, activeKind].join('/');
+  const scrollTop = previousList?.dataset.selection === listKey ? previousList.scrollTop : 0;
   const openEvents = new Set([...details.querySelectorAll('.event-row:has(details[open])')].map(row => row.dataset.eventId));
   const activityList = events.slice(0, pageSize).map(event =>
     `<div class="event-row" data-event-id="${escape(event.id)}">${eventRow(event, session, id)}</div>`).join('');
 
   details.innerHTML = `
-    <header class="details-heading"><div class="panel-icon">${icon(edge ? 'waypoints' : 'hexagon')}</div><h2>${edge ? 'Connection details' : 'Address details'}</h2>${back}</header>
+    <header class="details-heading"><h2>${edge ? 'Connection details' : 'Address details'}</h2>${back}</header>
     <div class="selection-details">${titles}${historyControls}
       ${issues.length ? `<ul class="feed-issues">${issues.join('')}</ul>` : ''}
       <span class="sr-only" id="copy-status" role="status"></span>
     </div>
-    <section class="activity" aria-label="Activity for selected address or connection">
-      <header class="activity-heading"><h3>${edge ? 'Connection activity' : 'Address activity'}</h3><span>${events.length} loaded</span></header>
-      ${activityList || `<p class="empty-activity">${load?.busy ? 'Waiting for indexed activity…' : 'No activity in this selection.'}</p>`}
-      ${events.length > pageSize ? '<button class="more" data-action="show" type="button">Show more loaded activity</button>' : ''}
+    <section class="activity" aria-labelledby="activity-title">
+      <header class="activity-heading"><h3 id="activity-title">${edge ? 'Connection activity' : 'Address activity'}</h3><span>${events.length} loaded</span></header>
+      <div class="activity-list" data-selection="${listKey}">
+        ${activityList || `<p class="empty-activity">${load?.busy ? 'Waiting for indexed activity…' : 'No activity in this selection.'}</p>`}
+        ${events.length > pageSize ? '<button class="more" data-action="show" type="button">Show more loaded activity</button>' : ''}
+      </div>
     </section>`;
   for (const row of details.querySelectorAll('.event-row')) {
     if (openEvents.has(row.dataset.eventId)) row.firstElementChild.open = true;
   }
+  details.querySelector('.activity-list').scrollTop = scrollTop;
 }
 
 async function loadFeed(current, address, name, signal) {
